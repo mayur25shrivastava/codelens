@@ -40,15 +40,22 @@ class RepoScannerTest {
         write("empty.txt", "");
         Files.write(root.resolve("bin.txt"), new byte[] {1, 0, 2});
         Files.write(root.resolve("latin1.txt"), new byte[] {(byte) 0xE9, (byte) 0xE8, 'a'});
-        Files.createSymbolicLink(root.resolve("link.txt"), outside.resolve("secret.txt"));
-        Files.createSymbolicLink(root.resolve("linkdir"), outside);
+        boolean symlinks = true; // Windows needs admin/developer mode to create symlinks; Linux CI always can
+        try {
+            Files.createSymbolicLink(root.resolve("link.txt"), outside.resolve("secret.txt"));
+            Files.createSymbolicLink(root.resolve("linkdir"), outside);
+        } catch (java.io.IOException | UnsupportedOperationException e) {
+            symlinks = false;
+        }
 
         RepoScanner.ScanResult r = new RepoScanner(new FileFilter(LIMITS), LIMITS).scan(root);
 
         List<String> paths = r.files().stream().map(ScannedFile::path).toList();
         assertThat(paths).containsExactly(".env.example", "README.md", "src/Main.java");
         assertThat(r.files()).noneMatch(f -> f.content().contains("OUTSIDE"));
-        assertThat(r.skipped().get(SkipReason.SYMLINK)).isGreaterThanOrEqualTo(2);
+        if (symlinks) {
+    assertThat(r.skipped().get(SkipReason.SYMLINK)).isGreaterThanOrEqualTo(2);
+}
         assertThat(r.skipped().get(SkipReason.SKIPPED_DIRECTORY)).isEqualTo(2);
         assertThat(r.skipped().get(SkipReason.SECRET_FILE)).isEqualTo(2);
         assertThat(r.skipped().get(SkipReason.SECRET_CONTENT)).isEqualTo(1);

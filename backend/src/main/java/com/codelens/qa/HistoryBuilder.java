@@ -17,7 +17,7 @@ public final class HistoryBuilder {
         List<ChatMessage> history = build(rows, maxMessages);
         int start = 0;
         int total = history.stream().mapToInt(m -> m.content().length()).sum();
-        while (start + 1 < history.size() && total > maxChars) {
+        while (start + 2 < history.size() && total > maxChars) { // always keep the newest pair
             total -= history.get(start).content().length() + history.get(start + 1).content().length();
             start += 2;
         }

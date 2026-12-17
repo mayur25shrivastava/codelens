@@ -44,7 +44,7 @@ class HybridRetrievalIT {
 
     @Test
     void keywordSearchFindsAnIdentifierInsideADottedSymbolAndIsScopedToTheRepo() throws Exception {
-        UUID repo = UUID.fromString(Indexing.submitAndWait(mvc, "sample-repo"));
+        UUID repo = UUID.fromString(Indexing.submitAndWait(mvc, "sample-repo-keyword"));
 
         List<RetrievedChunk> hits = keywordSearch.search(repo, "where is the greet function?", 10);
         assertThat(hits).isNotEmpty();
@@ -58,7 +58,7 @@ class HybridRetrievalIT {
 
     @Test
     void fullPipelineWithRewriteAndRerankFlagsReturnsChunksEvenIfTheModelIgnoresTheFormat() throws Exception {
-        UUID repo = UUID.fromString(Indexing.submitAndWait(mvc, "sample-repo"));
+        UUID repo = UUID.fromString(Indexing.submitAndWait(mvc, "sample-repo-pipeline"));
         List<ChatMessage> history = List.of(new ChatMessage("user", "What does App do?"),
                 new ChatMessage("assistant", "It has a main method."));
 

@@ -132,9 +132,21 @@
         <artifactId>spring-boot-maven-plugin</artifactId>
       </plugin>
       <!-- Unit tests (*Test) run in `mvn test`; Testcontainers tests (*IT) run in `mvn verify`. -->
+            <!-- Tests run with the JVM in UTC: a developer machine in e.g. Asia/Calcutta would otherwise send that
+           (legacy) zone name to the test Postgres container, which rejects it and breaks every *IT. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <configuration>
+          <argLine>-Duser.timezone=UTC</argLine>
+        </configuration>
+      </plugin>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-failsafe-plugin</artifactId>
+        <configuration>
+          <argLine>-Duser.timezone=UTC</argLine>
+        </configuration>
       </plugin>
     </plugins>
   </build>
