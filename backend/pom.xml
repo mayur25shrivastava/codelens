@@ -21,7 +21,7 @@
   <properties>
     <java.version>21</java.version>
     <!-- UNVERIFIED version; Spring Boot 3.4+/3.5 needs springdoc 2.8.x. Bump to latest 2.8.x. -->
-    <springdoc.version>2.8.8</springdoc.version>
+    <springdoc.version>3.3.0</springdoc.version>
     <!-- UNVERIFIED pin: 7.0.0 is the oldest Boot 3 starter I could confirm exists. Newer 7.x/8.x/9.x probably exist
          (docs show 9.1.0 for the Boot 4 starter); check Maven Central and bump. -->
     <jobrunr.version>7.0.0</jobrunr.version>
