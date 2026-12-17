@@ -28,7 +28,7 @@
     <!-- 3.27.0 (June 2025) is listed on libraries.io; the chunker was compiled and run against 3.17.0 only (the copy
          bundled with Gradle on the authoring machine). Only long-stable AST classes are used. -->
     <javaparser.version>3.27.0</javaparser.version>
-    <jgit.version>7.1.0.202411261347-r</jgit.version>
+    <jgit.version>8.0.0.202612020050-r</jgit.version>
   </properties>
 
   <dependencies>
