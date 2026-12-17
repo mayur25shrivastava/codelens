@@ -28,6 +28,8 @@ jobs:
           cache: maven
       # `verify` runs unit tests (*Test) and Testcontainers integration tests (*IT).
       # GitHub-hosted Ubuntu runners include Docker, which Testcontainers needs.
+      - name: Let Testcontainers talk to Docker 29+
+        run: echo "api.version=1.44" > ~/.docker-java.properties
       - name: Build and test
         run: mvn -B verify
 

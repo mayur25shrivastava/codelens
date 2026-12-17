@@ -26,7 +26,7 @@ while [[ $# -gt 0 ]]; do
   esac
   shift
 done
-
+# shellcheck source=/dev/null
 if [[ -f .env ]]; then set -a; . ./.env; set +a; fi
 mkdir -p "$ROOT/.eval-cache"
 
@@ -53,7 +53,13 @@ if [[ -z "$RENDER" ]]; then
   [[ "$ANSWERS" == 1 ]] && PASS+=("--eval.answers=true")
 fi
 
-find_jar() { ls backend/target/codelens-backend-*.jar 2>/dev/null | grep -v '\.original$' | head -n1 || true; }
+find_jar() {
+  local f
+  for f in backend/target/codelens-backend-*.jar; do
+    [[ -e "$f" && "$f" != *.original ]] && { echo "$f"; return 0; }
+  done
+  return 0
+}
 JAR="$(find_jar)"
 if [[ -z "$JAR" ]]; then
   (cd backend && mvn -q -DskipTests package)
