@@ -1,0 +1,27 @@
+# Question set for the evaluation target: spring-projects/spring-petclinic (pinned commit goes in eval/TARGET).
+#
+# STATUS: NOT AUTHORED. This file is deliberately empty. A question is only worth measuring if its expected files were
+# checked by a human against the pinned commit, and inventing them from memory would make every number meaningless.
+# The harness runs fine on an empty list and says "no verified questions" in the report.
+#
+# Authoring workflow (docs/EVAL_PLAN.md section 3):
+#   1. Check out the pinned commit (eval/run.sh does this) and read the code.
+#   2. Write 40-50 questions: ~10 locate, ~10 explain, ~8 multi_file, ~6 identifier, ~6 negative, ~5 followup.
+#   3. For each, open the files yourself and record the exact path (and lines, where one place is the answer).
+#   4. Only then set `verified: true`. Anything unchecked stays `verified: false` and is excluded from headline numbers.
+#
+# Schema (list of entries):
+#   - id: loc-01                       # unique
+#     question: "Where is ... defined?"
+#     category: locate                 # locate | explain | multi_file | identifier | negative | followup
+#     expected_files:                  # required unless category is negative; must be omitted for negative
+#       - path: src/main/java/.../Owner.java
+#         lines: [30, 60]              # optional; enables range-overlap
+#     expected_answer_points:          # optional phrases that must appear verbatim (case-insensitive) in the answer
+#       - "pet"
+#     history:                         # required for followup: earlier turns, user/assistant
+#       - { role: user, content: "..." }
+#       - { role: assistant, content: "..." }
+#     verified: false
+#     notes: ""
+[]

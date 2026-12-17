@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Least privilege: CI only reads the repository.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      # `verify` runs unit tests (*Test) and Testcontainers integration tests (*IT).
+      # GitHub-hosted Ubuntu runners include Docker, which Testcontainers needs.
+      - name: Build and test
+        run: mvn -B verify
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: Audit production dependencies
+        run: npm audit --omit=dev
+
+  deploy-files:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Shell scripts parse and pass shellcheck
+        run: |
+          for f in eval/run.sh infra/scripts/*.sh; do bash -n "$f"; done
+          shellcheck eval/run.sh infra/scripts/*.sh
+      - name: Compose files are valid
+        run: |
+          docker compose -f docker-compose.yml config -q
+          POSTGRES_PASSWORD=ci-only-password CODELENS_JWT_SECRET=ci-only-secret-ci-only-secret-0123 \
+            CODELENS_EMBEDDING_PROVIDER=fake CODELENS_EMBEDDING_MODEL=fake CODELENS_LLM_PROVIDER=fake CODELENS_LLM_MODEL=fake \
+            docker compose -f docker-compose.prod.yml config -q
+      - name: Production images build
+        run: |
+          docker build -t codelens-backend ./backend
+          docker build -t codelens-frontend ./frontend

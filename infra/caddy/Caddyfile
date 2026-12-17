@@ -1,0 +1,16 @@
+# Edge proxy: automatic HTTPS (Let's Encrypt) for CODELENS_DOMAIN. With CODELENS_DOMAIN=localhost Caddy uses its own
+# local certificate, which is handy for trying the production stack on one machine.
+{$CODELENS_DOMAIN:localhost} {
+	# Compress the app shell only; never the /api streams (compression can hold back server-sent events).
+	@static not path /api/*
+	encode @static zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+
+	reverse_proxy frontend:80 {
+		flush_interval -1
+	}
+}

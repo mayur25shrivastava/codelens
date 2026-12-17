@@ -1,0 +1,24 @@
+# Profile "prod": production defaults. Turned on with SPRING_PROFILES_ACTIVE=prod (docker-compose.prod.yml does this).
+server:
+  # The app runs behind Caddy and nginx on a private Docker network. "native" makes Tomcat read X-Forwarded-For /
+  # X-Forwarded-Proto, but ONLY from proxies in the private ranges (Tomcat's internal-proxies default), so a client
+  # outside the network cannot spoof its address. Per-address rate limits need this: without it every user shares
+  # the proxy's address.
+  forward-headers-strategy: native
+  shutdown: graceful
+spring:
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
+  datasource:
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:10}
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus

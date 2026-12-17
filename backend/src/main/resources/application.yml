@@ -1,0 +1,131 @@
+spring:
+  application:
+    name: codelens-backend
+  autoconfigure:
+    # We define our own security chains; do not also create Boot's default user with a random password.
+    exclude: org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/codelens}
+    username: ${DB_USER:codelens}
+    password: ${DB_PASSWORD:codelens}
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    # Binds the vector(N) size in V2 to the same setting the embedding provider uses.
+    placeholders:
+      embeddingDimensions: ${CODELENS_EMBEDDING_DIMENSIONS:768}
+
+server:
+  port: 8080
+  error:
+    include-stacktrace: never
+    include-message: never
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+# API docs are off by default; the "dev" profile turns them on.
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+logging:
+  pattern:
+    level: "%5p [%X{requestId:-} %X{userId:-}]"
+
+codelens:
+  # @project.version@ is filled in by Maven resource filtering (spring-boot-starter-parent).
+  version: "@project.version@"
+  auth:
+    mode: ${CODELENS_AUTH_MODE:jwt}              # jwt | dev (dev = no login; local use only)
+    jwt-secret: ${CODELENS_JWT_SECRET:}          # required in jwt mode, at least 32 characters
+    access-ttl-minutes: 15
+    refresh-ttl-days: 14
+    registration-open: ${CODELENS_REGISTRATION_OPEN:true}
+    cookie-secure: ${CODELENS_COOKIE_SECURE:false}   # true once served over HTTPS
+    metrics-password: ${CODELENS_METRICS_PASSWORD:}
+  limits:
+    auth-per-minute: 10
+    ask-per-minute: 10
+    write-per-minute: 20
+    read-per-minute: 300
+    max-repos-per-user: ${CODELENS_MAX_REPOS:10}
+    max-questions-per-day: ${CODELENS_MAX_QUESTIONS_PER_DAY:200}
+    max-tokens-per-day: ${CODELENS_MAX_TOKENS_PER_DAY:300000}
+  # pricing:
+  #   models:
+  #     - { model: your-model-name, input-per-million: 3.0, output-per-million: 15.0 }
+  embedding:
+    provider: ${CODELENS_EMBEDDING_PROVIDER:ollama}
+    model: ${CODELENS_EMBEDDING_MODEL:nomic-embed-text}
+    dimensions: ${CODELENS_EMBEDDING_DIMENSIONS:768}
+    base-url: ${CODELENS_EMBEDDING_BASE_URL:}
+    api-key: ${CODELENS_EMBEDDING_API_KEY:}
+    batch-size: ${CODELENS_EMBEDDING_BATCH_SIZE:32}
+    max-retries: 3
+    timeout-seconds: 60
+  llm:
+    provider: ${CODELENS_LLM_PROVIDER:ollama}
+    model: ${CODELENS_LLM_MODEL:llama3.1}
+    base-url: ${CODELENS_LLM_BASE_URL:}
+    api-key: ${CODELENS_LLM_API_KEY:}
+    max-output-tokens: 1024
+    timeout-seconds: 120
+    max-retries: 2
+    max-concurrent-requests: 8
+  retrieval:
+    top-k: 8
+    min-similarity: ${CODELENS_MIN_SIMILARITY:0.0}
+    context-max-chars: 21000
+    max-question-chars: 2000
+    history-messages: 6
+    history-max-chars: 6000         # ~1,700 tokens at 3.5 chars/token; oldest history pairs are dropped first
+    hybrid: ${CODELENS_HYBRID:true}                # keyword (tsvector) + vector, fused with RRF
+    vector-candidates: 30
+    keyword-candidates: 30
+    rrf-k: 60
+    keyword-weight: 1.0
+    rewrite: ${CODELENS_REWRITE:false}             # extra LLM call for follow-up questions
+    rerank: ${CODELENS_RERANK:false}               # extra LLM call, listwise rerank of the top candidates
+    rerank-candidates: 20
+    rerank-snippet-chars: 600
+    merge-adjacent: true
+    max-merged-chars: 6000
+    keyword-only: false             # eval only: skip embedding and vector search (needs hybrid=true)
+  chunking:
+    window-lines: 60
+    overlap-lines: 10
+    max-chars: 2000
+    java-ast: ${CODELENS_CHUNK_JAVA_AST:true}      # false = line chunker for Java too (for A/B comparison)
+    small-method-lines: 5
+  ingestion:
+    max-files: ${CODELENS_MAX_REPO_FILES:5000}
+    max-file-bytes: ${CODELENS_MAX_FILE_BYTES:204800}
+    max-indexed-bytes: ${CODELENS_MAX_INDEXED_BYTES:52428800}
+    clone-timeout-seconds: ${CODELENS_CLONE_TIMEOUT_SECONDS:120}
+    max-concurrent: ${CODELENS_INGESTION_MAX_CONCURRENT:2}   # also the JobRunr worker count
+    max-active-jobs-per-user: ${CODELENS_MAX_ACTIVE_JOBS:10}
+
+# JobRunr: persistent job queue in the same Postgres (tables jobrunr_*, created automatically).
+# The dashboard is OFF on purpose: it has no authentication before Phase 8.
+# NOTE: JobRunr 7 reads its settings under the prefix "org.jobrunr" (not "jobrunr"); with the wrong prefix the worker
+# silently never starts and jobs stay queued forever.
+org:
+  jobrunr:
+    background-job-server:
+      enabled: true
+      worker-count: ${codelens.ingestion.max-concurrent}
+    dashboard:
+      enabled: false

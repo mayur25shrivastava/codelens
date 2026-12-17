@@ -1,0 +1,20 @@
+# Smoke set for the tiny fixture repo (backend/src/test/resources/fixtures/sample-repo), used by `eval/run.sh --smoke`
+# to check that the harness runs end to end. These are NOT benchmark questions: the repo has two files, every
+# question is easy, and `verified: false` keeps them out of headline numbers (run with --eval.include-unverified=true,
+# which eval/run.sh --smoke sets).
+- id: smoke-01
+  question: "Where is the greet method defined?"
+  category: locate
+  expected_files:
+    - path: src/App.java
+  verified: false
+- id: smoke-02
+  question: "What does this project do?"
+  category: explain
+  expected_files:
+    - path: README.md
+  verified: false
+- id: smoke-03
+  question: "Where is the payment gateway integration implemented?"
+  category: negative
+  verified: false

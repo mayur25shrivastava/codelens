@@ -1,0 +1,3 @@
+# Evaluation target. Fill in the commit once chosen; run.sh refuses to run without it (except --smoke).
+REPO_URL=https://github.com/spring-projects/spring-petclinic.git
+COMMIT_SHA=

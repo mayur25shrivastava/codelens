@@ -1,0 +1,93 @@
+# Dev stack: `docker compose up --build`  ->  UI http://localhost:3000, API http://localhost:8080
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-codelens}
+      POSTGRES_USER: ${POSTGRES_USER:-codelens}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-codelens}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-codelens} -d ${POSTGRES_DB:-codelens}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    build: ./backend
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
+      DB_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-codelens}
+      DB_USER: ${POSTGRES_USER:-codelens}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-codelens}
+      CODELENS_EMBEDDING_DIMENSIONS: ${CODELENS_EMBEDDING_DIMENSIONS:-768}
+      CODELENS_EMBEDDING_PROVIDER: ${CODELENS_EMBEDDING_PROVIDER:-ollama}
+      CODELENS_EMBEDDING_MODEL: ${CODELENS_EMBEDDING_MODEL:-nomic-embed-text}
+      CODELENS_EMBEDDING_BASE_URL: ${CODELENS_EMBEDDING_BASE_URL:-http://host.docker.internal:11434}
+      CODELENS_EMBEDDING_API_KEY: ${CODELENS_EMBEDDING_API_KEY:-}
+      CODELENS_INGESTION_MAX_CONCURRENT: ${CODELENS_INGESTION_MAX_CONCURRENT:-2}
+      CODELENS_MAX_ACTIVE_JOBS: ${CODELENS_MAX_ACTIVE_JOBS:-10}
+      CODELENS_CHUNK_JAVA_AST: ${CODELENS_CHUNK_JAVA_AST:-true}
+      CODELENS_HYBRID: ${CODELENS_HYBRID:-true}
+      CODELENS_REWRITE: ${CODELENS_REWRITE:-false}
+      CODELENS_RERANK: ${CODELENS_RERANK:-false}
+      CODELENS_LLM_PROVIDER: ${CODELENS_LLM_PROVIDER:-ollama}
+      CODELENS_LLM_MODEL: ${CODELENS_LLM_MODEL:-llama3.1}
+      CODELENS_LLM_BASE_URL: ${CODELENS_LLM_BASE_URL:-http://host.docker.internal:11434}
+      CODELENS_LLM_API_KEY: ${CODELENS_LLM_API_KEY:-}
+      CODELENS_AUTH_MODE: ${CODELENS_AUTH_MODE:-jwt}
+      CODELENS_JWT_SECRET: ${CODELENS_JWT_SECRET:-}
+      CODELENS_REGISTRATION_OPEN: ${CODELENS_REGISTRATION_OPEN:-true}
+      CODELENS_COOKIE_SECURE: ${CODELENS_COOKIE_SECURE:-false}
+      CODELENS_METRICS_PASSWORD: ${CODELENS_METRICS_PASSWORD:-}
+      CODELENS_MAX_REPOS: ${CODELENS_MAX_REPOS:-10}
+      CODELENS_MAX_QUESTIONS_PER_DAY: ${CODELENS_MAX_QUESTIONS_PER_DAY:-200}
+      CODELENS_MAX_TOKENS_PER_DAY: ${CODELENS_MAX_TOKENS_PER_DAY:-300000}
+      CODELENS_MIN_SIMILARITY: ${CODELENS_MIN_SIMILARITY:-0.0}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "8080:8080"
+
+  frontend:
+    build: ./frontend
+    depends_on:
+      - backend
+    ports:
+      - "3000:80"
+
+  # Optional metrics stack: `docker compose --profile observability up`. Prometheus http://localhost:9090,
+  # Grafana http://localhost:3001 (admin / the GRAFANA_ADMIN_PASSWORD you set). Needs CODELENS_METRICS_PASSWORD and
+  # the same value in infra/observability/secrets/metrics_password (see README). Image tags are unverified.
+  prometheus:
+    profiles: ["observability"]
+    image: prom/prometheus:v2.54.1
+    depends_on:
+      - backend
+    volumes:
+      - ./infra/observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./infra/observability/secrets:/etc/prometheus/secrets:ro
+    ports:
+      - "127.0.0.1:9090:9090"
+
+  grafana:
+    profiles: ["observability"]
+    image: grafana/grafana:11.2.0
+    depends_on:
+      - prometheus
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}   # local-only (bound to 127.0.0.1); set your own
+    volumes:
+      - ./infra/observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infra/observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "127.0.0.1:3001:3000"
+
+volumes:
+  pgdata:

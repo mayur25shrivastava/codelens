@@ -1,0 +1,11 @@
+global:
+  scrape_interval: 15s
+
+scrape_configs:
+  - job_name: codelens-backend
+    metrics_path: /actuator/prometheus
+    basic_auth:
+      username: prometheus
+      password_file: /etc/prometheus/secrets/metrics_password
+    static_configs:
+      - targets: ["backend:8080"]

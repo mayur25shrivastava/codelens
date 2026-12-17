@@ -1,0 +1,19 @@
+.env
+*.zip
+.DS_Store
+.idea/
+.vscode/
+*.iml
+node_modules/
+target/
+dist/
+build/
+.clone-cache/
+infra/observability/secrets/*
+!infra/observability/secrets/README.md
+.eval-cache/
+# eval/results/ holds run output; commit a run's folder deliberately (git add -f) only when it is a real measured result.
+eval/results/*
+!eval/results/README.md
+backups/
+.env.prod

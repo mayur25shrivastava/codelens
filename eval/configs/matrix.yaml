@@ -1,0 +1,27 @@
+# Configuration matrix (docs/EVAL_PLAN.md section 4). One factor changes at a time from the baseline, so a difference
+# can be attributed. Entries overlay only the keys they name. The first config run is always the baseline.
+# Keys: name, chunker (line|java-ast), header (true|false), search (vector|keyword|hybrid), rerank, rewrite, k, merge.
+baseline:
+  chunker: line
+  header: true
+  search: vector
+  rerank: false
+  rewrite: false
+  k: 8
+  merge: true
+
+variations:
+  - { name: java-ast,       chunker: java-ast }
+  - { name: no-header,      header: false }
+  - { name: keyword-only,   search: keyword }
+  - { name: hybrid,         search: hybrid }
+  - { name: rerank,         rerank: true }
+  - { name: rewrite,        rewrite: true }
+  - { name: k3,             k: 3 }
+  - { name: k5,             k: 5 }
+  - { name: no-merge,       merge: false }
+
+# A few hand-picked combinations, listed separately so they are not mistaken for single-factor results.
+combos:
+  - { name: java-ast+hybrid,         chunker: java-ast, search: hybrid }
+  - { name: java-ast+hybrid+rerank,  chunker: java-ast, search: hybrid, rerank: true }

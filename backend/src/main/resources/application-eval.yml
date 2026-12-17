@@ -1,0 +1,23 @@
+# Profile "eval": used only by eval/run.sh. The web server starts on a random port and is not used; the runner calls
+# the services directly. Auth is the dev stand-in, limits are lifted so a run is not throttled, and the job queue
+# worker is off because indexing is run inline.
+server:
+  port: 0
+spring:
+  main:
+    banner-mode: off
+codelens:
+  auth:
+    mode: dev
+  limits:
+    auth-per-minute: 100000
+    ask-per-minute: 100000
+    write-per-minute: 100000
+    read-per-minute: 100000
+    max-repos-per-user: 0
+    max-questions-per-day: 0
+    max-tokens-per-day: 0
+org:
+  jobrunr:
+    background-job-server:
+      enabled: false

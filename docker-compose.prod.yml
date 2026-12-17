@@ -1,0 +1,102 @@
+# Production stack (single host): `docker compose --env-file .env.prod -f docker-compose.prod.yml up -d --build`
+# Only Caddy publishes ports (80/443). The database, backend and frontend are reachable only on the internal network.
+# Every secret below is required: compose stops with a message if one is missing. See docs/DEPLOYMENT.md.
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-codelens}
+      POSTGRES_USER: ${POSTGRES_USER:-codelens}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env.prod}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-codelens} -d ${POSTGRES_DB:-codelens}"]
+      interval: 10s
+      timeout: 3s
+      retries: 20
+    security_opt: ["no-new-privileges:true"]
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      DB_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-codelens}
+      DB_USER: ${POSTGRES_USER:-codelens}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env.prod}
+      CODELENS_AUTH_MODE: jwt
+      CODELENS_JWT_SECRET: ${CODELENS_JWT_SECRET:?set CODELENS_JWT_SECRET (32+ characters) in .env.prod}
+      CODELENS_COOKIE_SECURE: "true"
+      CODELENS_REGISTRATION_OPEN: ${CODELENS_REGISTRATION_OPEN:-true}
+      CODELENS_METRICS_PASSWORD: ${CODELENS_METRICS_PASSWORD:-}
+      CODELENS_EMBEDDING_PROVIDER: ${CODELENS_EMBEDDING_PROVIDER:?set the embedding provider in .env.prod}
+      CODELENS_EMBEDDING_MODEL: ${CODELENS_EMBEDDING_MODEL:?set the embedding model in .env.prod}
+      CODELENS_EMBEDDING_DIMENSIONS: ${CODELENS_EMBEDDING_DIMENSIONS:-768}
+      CODELENS_EMBEDDING_BASE_URL: ${CODELENS_EMBEDDING_BASE_URL:-}
+      CODELENS_EMBEDDING_API_KEY: ${CODELENS_EMBEDDING_API_KEY:-}
+      CODELENS_LLM_PROVIDER: ${CODELENS_LLM_PROVIDER:?set the chat provider in .env.prod}
+      CODELENS_LLM_MODEL: ${CODELENS_LLM_MODEL:?set the chat model in .env.prod}
+      CODELENS_LLM_BASE_URL: ${CODELENS_LLM_BASE_URL:-}
+      CODELENS_LLM_API_KEY: ${CODELENS_LLM_API_KEY:-}
+      CODELENS_INGESTION_MAX_CONCURRENT: ${CODELENS_INGESTION_MAX_CONCURRENT:-2}
+      CODELENS_MAX_ACTIVE_JOBS: ${CODELENS_MAX_ACTIVE_JOBS:-5}
+      CODELENS_CHUNK_JAVA_AST: ${CODELENS_CHUNK_JAVA_AST:-true}
+      CODELENS_HYBRID: ${CODELENS_HYBRID:-true}
+      CODELENS_REWRITE: ${CODELENS_REWRITE:-false}
+      CODELENS_RERANK: ${CODELENS_RERANK:-false}
+      CODELENS_MIN_SIMILARITY: ${CODELENS_MIN_SIMILARITY:-0.0}
+      CODELENS_MAX_REPOS: ${CODELENS_MAX_REPOS:-5}
+      CODELENS_MAX_QUESTIONS_PER_DAY: ${CODELENS_MAX_QUESTIONS_PER_DAY:-100}
+      CODELENS_MAX_TOKENS_PER_DAY: ${CODELENS_MAX_TOKENS_PER_DAY:-200000}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    expose:
+      - "8080"
+    # Clones are written to /tmp; everything else in the container is read-only.
+    read_only: true
+    tmpfs:
+      - /tmp:size=2g
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1536m
+    healthcheck:
+      # The runtime image has no curl, so use bash's /dev/tcp. Needs the actuator readiness probe to answer UP.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /actuator/health/readiness HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && grep -q '\"status\":\"UP\"' <&3"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    expose:
+      - "80"
+    security_opt: ["no-new-privileges:true"]
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - frontend
+    environment:
+      CODELENS_DOMAIN: ${CODELENS_DOMAIN:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:
