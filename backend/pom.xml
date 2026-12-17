@@ -8,7 +8,7 @@
     <groupId>org.springframework.boot</groupId>
     <artifactId>spring-boot-starter-parent</artifactId>
     <!-- UNVERIFIED in this session (Maven Central was blocked). 3.5.0 is a known release; bump to the latest 3.5.x patch. -->
-    <version>3.5.0</version>
+    <version>4.2.0</version>
     <relativePath/>
   </parent>
 
